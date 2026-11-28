@@ -3,12 +3,26 @@ name = "pregel-redux"
 version = "0.5.1"
 description = "Pregel-style graph computation"
 readme = "README.md"
+authors = [{ name = "estasney", email = "estasney@users.noreply.github.com" }]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["pregel", "graph", "graph-computation"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.2",
     "typing-extensions>=4.16.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/estasney/pregel_redux"
+Issues = "https://github.com/estasney/pregel_redux/issues"
 
 [project.optional-dependencies]
 sqlite = [
