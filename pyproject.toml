@@ -3,7 +3,7 @@ name = "pregel-redux"
 version = "0.5.1"
 description = "Pregel-style graph computation"
 readme = "README.md"
-authors = [{ name = "estasney", email = "16440579+estasney@users.noreply.github.com" }]
+authors = [{ name = "estasney", email = "estasney@users.noreply.github.com" }]
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.14.3",
