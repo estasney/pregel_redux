@@ -1,6 +1,6 @@
 [project]
 name = "pregel-redux"
-version = "0.5.1"
+version = "0.6.0"
 description = "Pregel-style graph computation"
 readme = "README.md"
 authors = [{ name = "estasney", email = "estasney@users.noreply.github.com" }]
