@@ -1,4 +1,5 @@
-# Bump the package version when a merged pull request changes it, in a commit to main.
+# Bump the package version when a merged pull request changes it, in a commit to main, then publish it to PyPI.
+# The publish job lives here because a tag pushed with GITHUB_TOKEN does not start other workflows.
 name: Bump version
 
 on:
@@ -19,6 +20,8 @@ jobs:
     if: github.event.pull_request.merged
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -27,6 +30,7 @@ jobs:
         with:
           enable-cache: false
       - name: Bump the version
+        id: bump
         env:
           PR: ${{ github.event.pull_request.number }}
           LEVEL: ${{ contains(github.event.pull_request.labels.*.name, 'major') && 'major' || contains(github.event.pull_request.labels.*.name, 'minor') && 'minor' || 'patch' }}
@@ -39,3 +43,22 @@ jobs:
           git pull --rebase origin main
           git tag "v$version"
           git push --atomic origin main "v$version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: bump
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.bump.outputs.tag }}
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - run: uv build
+      - run: uv publish
