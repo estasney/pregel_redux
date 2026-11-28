@@ -3,12 +3,17 @@ name = "pregel-redux"
 version = "0.5.1"
 description = "Pregel-style graph computation"
 readme = "README.md"
+authors = [{ name = "estasney", email = "16440579+estasney@users.noreply.github.com" }]
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.2",
     "typing-extensions>=4.16.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/estasney/pregel_redux"
+Issues = "https://github.com/estasney/pregel_redux/issues"
 
 [project.optional-dependencies]
 sqlite = [
