@@ -30,14 +30,12 @@ theme:
 
 nav:
   - Home: index.md
-  - Quickstart: quickstart.md
-  - Types: types.md
-  - Guide:
-      - State: guide/state.md
-      - Flow: guide/flow.md
-      - Persistence: guide/persistence.md
-      - Dependencies: guide/dependencies.md
-      - Streaming: guide/streaming.md
+  - Examples:
+      - Fan out: code/fan_out.md
+      - Join: code/join.md
+      - Wait: code/wait.md
+      - Depends: code/depends.md
+      - Stream: code/stream.md
   - API:
       - Graph: api/graph.md
       - State: api/state.md
@@ -74,7 +72,9 @@ plugins:
             show_symbol_type_toc: true
             signature_crossrefs: true
             unwrap_annotated: false
-            line_length: 100
+            line_length: 70
+            overloads_only: true
+            show_source: false
 
 markdown_extensions:
   - admonition
@@ -87,8 +87,4 @@ markdown_extensions:
   - pymdownx.inlinehilite
   - pymdownx.snippets:
       check_paths: true
-  - pymdownx.superfences:
-      custom_fences:
-        - name: mermaid
-          class: mermaid
-          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.superfences
