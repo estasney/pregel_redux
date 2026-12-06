@@ -1,6 +1,6 @@
 # State
 
-State is a typed mapping. Each key is a channel.
+State is a typed mapping.
 
 ## Schema
 
@@ -20,7 +20,7 @@ class State(Update):
 
 A node returns a mapping. Each key is one write.
 
-| Channel | One write in a step | Two writes in a step |
+| Key | One write in a step | Two writes in a step |
 |---|---|---|
 | No reducer | Replaces the value | `ValueError` |
 | `Reducer` | Calls the reducer | Calls the reducer for each write |

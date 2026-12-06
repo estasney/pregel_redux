@@ -66,7 +66,7 @@ class StateGraph[StateT, InputT, OutputT]:
         """Make an empty graph.
 
         Args:
-            state_schema: Type of the state. Each key is a channel.
+            state_schema: Type of the state.
             input_schema: Type that `invoke` accepts.
             output_schema: Type that `invoke` returns.
         """

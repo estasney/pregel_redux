@@ -70,7 +70,7 @@ result = graph.invoke({"question": "21"})
 result["answer"]  # "42"
 ```
 
-- `State` is the schema. Each key is a channel.
+- `State` is the schema.
 - `Update` is what a node returns. All keys optional.
 - `Output` is what `invoke` returns.
 - `Reducer` merges writes. No reducer means last write wins.
