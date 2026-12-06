@@ -11,51 +11,37 @@ from pregel_redux.snapshots import StateSnapshot
 
 @dataclass(frozen=True)
 class ValuesPart:
-    """The full state at the end of a step."""
-
     values: Mapping[str, object]
 
 
 @dataclass(frozen=True)
 class UpdatesPart:
-    """The keys and values one node wrote."""
-
     node: str
     update: Mapping[str, object]
 
 
 @dataclass(frozen=True)
 class WaitingPart:
-    """The run stopped because a node waits for a message."""
-
     accepts: Mapping[Entrance, TypeForm[object]]
 
 
 @dataclass(frozen=True)
 class StoppedPart:
-    """The run stopped before the end."""
-
     reason: StopReason
 
 
 @dataclass(frozen=True)
 class CustomPart:
-    """Data that a node sent with its `StreamWriter`."""
-
     data: object
 
 
 @dataclass(frozen=True)
 class CheckpointPart:
-    """The graph saved a checkpoint."""
-
     state: StateSnapshot
 
 
 @dataclass(frozen=True)
 class TaskStartPart:
-    """A task started. A task is one call of a node in one step."""
-
     id: str
     name: str
     input: object
@@ -63,8 +49,6 @@ class TaskStartPart:
 
 @dataclass(frozen=True)
 class TaskResultPart:
-    """A task finished. The part holds what the task wrote."""
-
     id: str
     name: str
     update: Mapping[str, object]
@@ -77,13 +61,6 @@ type StreamPart = (
 
 @dataclass(frozen=True)
 class ChildPart:
-    """A part from a child graph.
-
-    Attributes:
-        ns: Path to the child graph.
-        part: The part from the child graph.
-    """
-
     ns: tuple[Segment, *tuple[Segment, ...]]
     part: StreamPart
 
@@ -104,12 +81,6 @@ class Stream:
 
 @dataclass(frozen=True)
 class StreamWriter:
-    """Send your own data to the stream.
-
-    A node gets it when it has a parameter of this type.
-    Call it with any value. The stream yields the value as a `CustomPart`.
-    """
-
     stream: Stream
     ns: Namespace
 

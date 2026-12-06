@@ -19,35 +19,12 @@ from pregel_redux.channels import Stored, substitute_type_arguments
 
 
 class Scope(Enum):
-    """How long the graph keeps a value from a provider.
-
-    - `node`: The graph calls the provider for each node call. This is the default.
-    - `run`: The graph calls the provider one time for each run. All nodes get the same value.
-    """
-
     node = "node"
     run = "run"
 
 
 @dataclass(frozen=True)
 class Depends:
-    """Get the value of a node parameter from a provider function.
-
-    Put it in `Annotated` on the parameter, for example
-    `client: Annotated[Client, Depends(open_client)]`.
-
-    The provider can be a function or an async function.
-    It can also be a generator that yields one value.
-    The code after `yield` runs when the scope ends. Use it to close a client or a connection.
-    A provider can have its own `Depends` parameters.
-
-    Replace a provider in tests with `StateGraph.compile(dependency_overrides=...)`.
-
-    Attributes:
-        dependency: The provider function.
-        scope: How long the value lives. See `Scope`.
-    """
-
     dependency: Callable[..., object]
     scope: Scope = field(default=Scope.node, kw_only=True)
 

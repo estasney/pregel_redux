@@ -8,29 +8,12 @@ from pregel_redux.channels import extract_writes
 
 
 class Endpoint(Enum):
-    """Start and end of a graph.
-
-    Use `Endpoint.start` as the source of an edge to mark the first nodes.
-    Use `Endpoint.end` as a target to stop a branch.
-    """
-
     start = "start"
     end = "end"
 
 
 @dataclass(frozen=True)
 class Send:
-    """Run one node with a value that you give.
-
-    Put `Send` objects in `Command.goto`. Each `Send` runs the node one time in the next step.
-    The node gets `arg` as its first parameter and not the state.
-    Use it to run one node for each item of a list.
-
-    Attributes:
-        node: Name of the node.
-        arg: Value for the first parameter of the node. Its type is the `input_schema` of the node.
-    """
-
     node: str
     arg: object
 
@@ -40,25 +23,6 @@ type Target[NameT: str] = NameT | Literal[Endpoint.end] | Send
 
 @dataclass(frozen=True, kw_only=True)
 class Command[NameT: str]:
-    """Change the state and pick the next nodes in one return value.
-
-    A node returns a `Command` in place of a state update.
-
-    Write the names of the next nodes in the return type, for example `Command[Literal["a", "b"]]`.
-    A type checker then rejects other names in `goto`.
-    `compile` also checks that each name is a node of the graph.
-    With `Command[str]` there is no check.
-
-    You can also give a `Command` as the input of `PersistentGraph.invoke`.
-    It then changes a saved thread before the run continues.
-
-    Attributes:
-        update: Keys and values to write. The same as the normal return value of a node.
-        goto: Where to go next. Give a node name, `Endpoint.end` or a `Send`.
-            A list of them is also valid.
-            These nodes run in addition to the nodes that the edges pick.
-    """
-
     update: object = None
     goto: Target[NameT] | Sequence[Target[NameT]] = ()
 

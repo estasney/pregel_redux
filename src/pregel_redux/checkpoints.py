@@ -11,14 +11,6 @@ CHECKPOINT_FORMAT_VERSION: Final = 3
 
 
 class CheckpointSource(Enum):
-    """What made a checkpoint.
-
-    - `input`: The input of a new run.
-    - `loop`: The end of a step.
-    - `update`: A call to `update_state`.
-    - `fork`: A run that started from an old checkpoint.
-    """
-
     input = "input"
     loop = "loop"
     update = "update"
@@ -164,11 +156,6 @@ class ChannelVersions(Record):
 
 
 class Checkpoint(Record):
-    """The saved state of a graph after one step.
-
-    A `Checkpointer` stores it. You read it through `get_state`, not from this object.
-    """
-
     v: Literal[3] = CHECKPOINT_FORMAT_VERSION
     id: UUID
     parent_id: UUID | None
@@ -183,21 +170,11 @@ class Checkpoint(Record):
 
 
 class CheckpointTuple(Record):
-    """A checkpoint and the writes of the tasks that finished after it.
-
-    The graph uses the writes to skip tasks that already finished when a run continues.
-    """
-
     checkpoint: Checkpoint
     pending_writes: tuple[PendingWrite, ...]
 
 
 class AsyncCheckpointer(Protocol):
-    """Async storage for checkpoints.
-
-    The graph wraps each `Checkpointer` in this interface. You do not need to implement it.
-    """
-
     async def aput(self, thread_id: str, checkpoint: Checkpoint) -> None: ...
     async def aput_writes(
         self, thread_id: str, checkpoint_ns: str, checkpoint_id: UUID, write: PendingWrite
@@ -212,13 +189,6 @@ class AsyncCheckpointer(Protocol):
 
 
 class Checkpointer(Protocol):
-    """Storage for checkpoints.
-
-    Implement these methods to keep checkpoints in your own database.
-    Each method gets the thread ID.
-    `InMemoryCheckpointer` is a short example.
-    """
-
     def put(self, thread_id: str, checkpoint: Checkpoint) -> None: ...
     def put_writes(self, thread_id: str, checkpoint_ns: str, checkpoint_id: UUID, write: PendingWrite) -> None: ...
     def get_tuple(self, thread_id: str, checkpoint_ns: str, checkpoint_id: UUID | None) -> CheckpointTuple | None: ...
@@ -258,11 +228,6 @@ class ThreadedCheckpointer:
 
 @dataclass
 class InMemoryCheckpointer:
-    """Keep checkpoints in memory.
-
-    The data is lost when the process ends. Use it in tests and examples.
-    """
-
     threads: dict[str, dict[str, dict[UUID, str]]] = field(default_factory=dict)
     pending: dict[tuple[str, str, UUID], dict[PendingKey, str]] = field(default_factory=dict)
 

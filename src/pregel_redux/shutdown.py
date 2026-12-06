@@ -9,10 +9,7 @@ from typing import Protocol, assert_never
 
 
 class RunAborted(Exception):
-    """The shutdown signal stopped the run in the middle of a step.
-
-    The tasks of that step did not finish. The last checkpoint holds the state before the step.
-    """
+    pass
 
 
 @dataclass(frozen=True)
@@ -34,16 +31,6 @@ type ShutdownState = NotRequested | Graceful | Aborted
 
 
 class ShutdownSignal(Protocol):
-    """Tells a run to stop.
-
-    Give it to `PersistentGraph.invoke` as `signal`. The run checks it between steps.
-    After a shutdown request the run stops with `Stopped` at the end of the current step.
-    After an abort the run cancels its tasks and raises `RunAborted`.
-
-    A node of a `PersistentGraph` gets it when it has a parameter of this type.
-    Use it in a long node to stop early.
-    """
-
     @property
     def requested(self) -> bool: ...
 
@@ -57,12 +44,6 @@ class ShutdownSignal(Protocol):
 
 @dataclass(eq=False)
 class ShutdownController:
-    """Make a shutdown signal and send stop requests to it.
-
-    Use it when you control the stop yourself, for example in a server.
-    Use `graceful_shutdown` to connect it to OS signals.
-    """
-
     clock: Callable[[], float] = time.monotonic
     state: ShutdownState = field(default_factory=NotRequested, init=False)
     listeners: list[Callable[[], object]] = field(default_factory=list, init=False)
@@ -108,12 +89,6 @@ class ShutdownController:
         return unsubscribe
 
     def shutdown(self, grace_period: float | None = None) -> None:
-        """Ask the run to stop after the current step.
-
-        Args:
-            grace_period: Seconds to wait for the step to finish. After that time the run aborts.
-                If you give none the run waits until the step finishes.
-        """
         deadline = None if grace_period is None else self.clock() + grace_period
         match self.state:
             case NotRequested():
@@ -127,7 +102,6 @@ class ShutdownController:
                 assert_never(self.state)
 
     def abort(self) -> None:
-        """Stop the run now. The running tasks are cancelled."""
         self.enter(Aborted())
 
     def enter(self, state: ShutdownState) -> None:
@@ -181,16 +155,6 @@ def graceful_shutdown(
     grace_period: float | None = None,
     signals: Collection[signal.Signals] = (signal.SIGINT, signal.SIGTERM),
 ) -> Generator[ShutdownSignal]:
-    """Connect `SIGINT` and `SIGTERM` to a shutdown signal.
-
-    The first signal asks the run to stop after the current step.
-    The second signal aborts the run.
-    When the `with` block ends the old signal handlers come back.
-
-    Args:
-        grace_period: Seconds to wait after the first signal. After that time the run aborts.
-        signals: The OS signals to handle.
-    """
     controller = ShutdownController()
 
     def handle(number: int, frame: FrameType | None) -> None:

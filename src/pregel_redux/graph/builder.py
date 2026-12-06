@@ -46,18 +46,6 @@ class Join:
 
 
 class StateGraph[StateT, InputT, OutputT]:
-    """Define a graph of nodes that share one state.
-
-    A node is a Python function. It reads the state and returns the keys it changes.
-    Edges set the order of the nodes. Call `compile` to get a graph you can run.
-
-    The graph runs in steps. In each step all ready nodes run at the same time.
-    Their writes go into the state at the end of the step.
-
-    The three type parameters are the state type, the input type and the output type.
-    A type checker uses them to check the nodes, the input of `invoke` and its result.
-    """
-
     @overload
     def __init__[S](self: "StateGraph[S, S, S]", state_schema: type[S]) -> None: ...
     @overload
@@ -69,16 +57,6 @@ class StateGraph[StateT, InputT, OutputT]:
         self: "StateGraph[S, I, O]", state_schema: type[S], *, input_schema: type[I], output_schema: type[O]
     ) -> None: ...
     def __init__(self, state_schema: Any, *, input_schema: Any | None = None, output_schema: Any | None = None) -> None:  # pyright: ignore[reportExplicitAny]
-        """Make an empty graph.
-
-        The input type and the output type are the state type if you do not give them.
-
-        Args:
-            state_schema: Type of the state. Use a `TypedDict`, a dataclass or a Pydantic model.
-                Each key holds one value. Add a `Reducer` to a key to merge many writes into it.
-            input_schema: Type of the input of `invoke`. Use it when the caller gives fewer keys than the state has.
-            output_schema: Type of the result of `invoke`. The result holds only the keys of this type.
-        """
         self.state_schema: type[StateT] = state_schema
         self.input_schema: type[InputT] = state_schema if input_schema is None else input_schema
         self.output_schema: type[OutputT] = state_schema if output_schema is None else output_schema
@@ -107,29 +85,6 @@ class StateGraph[StateT, InputT, OutputT]:
         input_schema: type[object] | None = None,
         defer: bool = False,
     ) -> None:
-        """Add a node to the graph.
-
-        A node is a function or a child `StateGraph`. The function can be sync or async.
-        Its first parameter gets the state. Its return value holds the keys it changes.
-        It can also return a `Command` to change keys and pick the next node.
-
-        Other parameters get their values from the graph.
-        Mark them with `Depends`, `StateDep` or `Received`.
-        A parameter of type `StreamWriter` also gets a value.
-        In a `PersistentGraph` a parameter of type `RunTarget` or `ShutdownSignal` gets a value too.
-
-        Args:
-            name: Name of the node. Edges and `Command.goto` use this name.
-            node: The function or the child graph.
-            input_schema: Type of the first parameter if it is not the state type.
-                The graph builds this value from the state keys with the same names.
-                A `Send` gives its own value of this type.
-            defer: If true the node waits until no other node is ready.
-                Use it for a node that must see the writes of all other branches.
-
-        Raises:
-            ValueError: The name is already in the graph or contains `|` or `:`.
-        """
         if name in self.nodes or name in self.child_graphs:
             raise ValueError(f"node {name!r} is already in this graph")
         if name == StartRef().name:
@@ -152,19 +107,6 @@ class StateGraph[StateT, InputT, OutputT]:
         source: str | Literal[Endpoint.start] | tuple[str, str, *tuple[str, ...]],
         target: str | Literal[Endpoint.end],
     ) -> None:
-        """Add an edge from one node to another.
-
-        When the source node finishes the target node runs in the next step.
-        An edge from `Endpoint.start` marks a node that runs first.
-        An edge to `Endpoint.end` lets the run stop after the source node.
-
-        Give a tuple of source names to make a join.
-        The target then waits until all sources have finished.
-
-        Args:
-            source: Name of a node, `Endpoint.start` or a tuple of two or more node names.
-            target: Name of a node or `Endpoint.end`.
-        """
         match source:
             case tuple():
                 self.joins.add(Join(frozenset(source), target))
@@ -199,26 +141,6 @@ class StateGraph[StateT, InputT, OutputT]:
         interrupt_before: Collection[str] | Literal["*"] = (),
         interrupt_after: Collection[str] | Literal["*"] = (),
     ) -> CompiledGraph[StateT, InputT, OutputT] | PersistentGraph[StateT, InputT, OutputT]:
-        """Check the graph and return a graph you can run.
-
-        Without a checkpointer you get a `CompiledGraph`. It runs from start to end in one call.
-        With a checkpointer you get a `PersistentGraph`. It saves the state after each step.
-        A saved run can stop and continue later.
-
-        Args:
-            dependency_overrides: Map from a provider to a replacement provider.
-                Each `Depends` on the provider then calls the replacement. Use it in tests.
-            checkpointer: Storage for the saved state, for example `InMemoryCheckpointer`.
-            interrupt_before: Names of nodes. The run stops before these nodes run. `"*"` means all nodes.
-            interrupt_after: Names of nodes. The run stops after these nodes run. `"*"` means all nodes.
-
-        Raises:
-            ValueError: An edge or a `Command[Literal[...]]` names a node that is not in the graph.
-            ValueError: No edge starts at `Endpoint.start`.
-            ValueError: A node has a `Received` parameter and there is no checkpointer.
-            ValueError: A deferred node has a `Received` parameter.
-            ValueError: An interrupt names a node that is not in the graph.
-        """
         graph = self.compile_graph(dependency_overrides, list_supplied(persistent=checkpointer is not None))
         if checkpointer is None:
             receivers = graph.find_receivers()

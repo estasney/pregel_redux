@@ -7,31 +7,16 @@ from pregel_redux.pregel import PullTask, PushTask, StartTask, Task
 
 @dataclass(frozen=True)
 class StartRef:
-    """The task that writes the input of a run."""
-
     name: Literal["__start__"] = "__start__"
 
 
 @dataclass(frozen=True)
 class PullRef:
-    """A task that an edge started.
-
-    Attributes:
-        name: Name of the node.
-    """
-
     name: str
 
 
 @dataclass(frozen=True)
 class PushRef:
-    """A task that a `Send` started.
-
-    Attributes:
-        name: Name of the node.
-        index: Position of the `Send` in the step.
-    """
-
     name: str
     index: int
 
