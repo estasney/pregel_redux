@@ -21,4 +21,3 @@ The `sqlite` extra adds `SqliteCheckpointer`.
 - [Types](types.md). Errors the type checker finds.
 - [Guide](guide/state.md). One page for each feature.
 - [API](api/graph.md). Made from the docstrings.
-- [Style](style.md). Rules for these docs.

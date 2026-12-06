@@ -45,7 +45,6 @@ nav:
       - Dependencies: api/dependencies.md
       - Persistence: api/persistence.md
       - Streams: api/streams.md
-  - Style: style.md
 
 plugins:
   - search
