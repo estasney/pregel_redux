@@ -46,6 +46,12 @@ class Join:
 
 
 class StateGraph[StateT, InputT, OutputT]:
+    """Build a graph of nodes that read and write one state.
+
+    The type parameters are the state, the input and the output.
+    The input and output types are the state type when you do not give them.
+    """
+
     @overload
     def __init__[S](self: "StateGraph[S, S, S]", state_schema: type[S]) -> None: ...
     @overload
@@ -57,6 +63,13 @@ class StateGraph[StateT, InputT, OutputT]:
         self: "StateGraph[S, I, O]", state_schema: type[S], *, input_schema: type[I], output_schema: type[O]
     ) -> None: ...
     def __init__(self, state_schema: Any, *, input_schema: Any | None = None, output_schema: Any | None = None) -> None:  # pyright: ignore[reportExplicitAny]
+        """Make an empty graph.
+
+        Args:
+            state_schema: Type of the state. Each key is a channel.
+            input_schema: Type that `invoke` accepts.
+            output_schema: Type that `invoke` returns.
+        """
         self.state_schema: type[StateT] = state_schema
         self.input_schema: type[InputT] = state_schema if input_schema is None else input_schema
         self.output_schema: type[OutputT] = state_schema if output_schema is None else output_schema
@@ -85,6 +98,21 @@ class StateGraph[StateT, InputT, OutputT]:
         input_schema: type[object] | None = None,
         defer: bool = False,
     ) -> None:
+        """Add a node.
+
+        A node is a function or a child `StateGraph`.
+        The first parameter of a function gets the state.
+        Other parameters get values from `Depends`, `StateDep` or `Received`.
+
+        Args:
+            name: Name of the node. Must be unique.
+            node: Function or child graph.
+            input_schema: Type of the first parameter when it is not the state type.
+            defer: Run the node only when no other node is ready.
+
+        Raises:
+            ValueError: The name is in use or has a reserved character.
+        """
         if name in self.nodes or name in self.child_graphs:
             raise ValueError(f"node {name!r} is already in this graph")
         if name == StartRef().name:
@@ -107,6 +135,14 @@ class StateGraph[StateT, InputT, OutputT]:
         source: str | Literal[Endpoint.start] | tuple[str, str, *tuple[str, ...]],
         target: str | Literal[Endpoint.end],
     ) -> None:
+        """Add an edge.
+
+        A tuple of sources makes a join. The target runs after all sources finish.
+
+        Args:
+            source: Node name, `Endpoint.start` or a tuple of node names.
+            target: Node name or `Endpoint.end`.
+        """
         match source:
             case tuple():
                 self.joins.add(Join(frozenset(source), target))
@@ -141,6 +177,22 @@ class StateGraph[StateT, InputT, OutputT]:
         interrupt_before: Collection[str] | Literal["*"] = (),
         interrupt_after: Collection[str] | Literal["*"] = (),
     ) -> CompiledGraph[StateT, InputT, OutputT] | PersistentGraph[StateT, InputT, OutputT]:
+        """Check the graph and make a runnable graph.
+
+        Without a checkpointer the result is a `CompiledGraph`.
+        With a checkpointer the result is a `PersistentGraph`.
+
+        Args:
+            dependency_overrides: Replacement providers for `Depends`. Use in tests.
+            checkpointer: Storage for checkpoints.
+            interrupt_before: Nodes to stop before. `"*"` means all nodes.
+            interrupt_after: Nodes to stop after. `"*"` means all nodes.
+
+        Raises:
+            ValueError: An edge or a declared route refers to an unknown node.
+            ValueError: No edge starts at `Endpoint.start`.
+            ValueError: A node takes `Received` and there is no checkpointer.
+        """
         graph = self.compile_graph(dependency_overrides, list_supplied(persistent=checkpointer is not None))
         if checkpointer is None:
             receivers = graph.find_receivers()

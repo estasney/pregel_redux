@@ -9,7 +9,7 @@ from typing import Protocol, assert_never
 
 
 class RunAborted(Exception):
-    pass
+    """The shutdown signal aborted the run."""
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,11 @@ type ShutdownState = NotRequested | Graceful | Aborted
 
 
 class ShutdownSignal(Protocol):
+    """Read side of a shutdown.
+
+    A run checks it between steps. A node can request it as a parameter.
+    """
+
     @property
     def requested(self) -> bool: ...
 
@@ -44,6 +49,11 @@ class ShutdownSignal(Protocol):
 
 @dataclass(eq=False)
 class ShutdownController:
+    """Ask runs to stop.
+
+    `shutdown` lets running tasks finish. `abort` cancels them.
+    """
+
     clock: Callable[[], float] = time.monotonic
     state: ShutdownState = field(default_factory=NotRequested, init=False)
     listeners: list[Callable[[], object]] = field(default_factory=list, init=False)
@@ -89,6 +99,11 @@ class ShutdownController:
         return unsubscribe
 
     def shutdown(self, grace_period: float | None = None) -> None:
+        """Stop after the current step.
+
+        Args:
+            grace_period: Seconds to wait before abort. `None` waits with no limit.
+        """
         deadline = None if grace_period is None else self.clock() + grace_period
         match self.state:
             case NotRequested():
@@ -102,6 +117,7 @@ class ShutdownController:
                 assert_never(self.state)
 
     def abort(self) -> None:
+        """Cancel the running tasks now."""
         self.enter(Aborted())
 
     def enter(self, state: ShutdownState) -> None:
@@ -155,6 +171,11 @@ def graceful_shutdown(
     grace_period: float | None = None,
     signals: Collection[signal.Signals] = (signal.SIGINT, signal.SIGTERM),
 ) -> Generator[ShutdownSignal]:
+    """Connect OS signals to a shutdown signal.
+
+    First signal starts a shutdown. Second signal aborts.
+    The old handlers come back at exit.
+    """
     controller = ShutdownController()
 
     def handle(number: int, frame: FrameType | None) -> None:

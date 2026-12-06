@@ -8,12 +8,19 @@ from pregel_redux.channels import extract_writes
 
 
 class Endpoint(Enum):
+    """Start and end of a graph. Use in `add_edge` and `goto`."""
+
     start = "start"
     end = "end"
 
 
 @dataclass(frozen=True)
 class Send:
+    """Run a node with its own input.
+
+    Put a `Send` in `Command.goto`. Each `Send` makes one task.
+    """
+
     node: str
     arg: object
 
@@ -23,6 +30,16 @@ type Target[NameT: str] = NameT | Literal[Endpoint.end] | Send
 
 @dataclass(frozen=True, kw_only=True)
 class Command[NameT: str]:
+    """Write and route in one node result.
+
+    The type parameter names the routes. `Command[Literal["a", "b"]]` can go to `a` or `b` only.
+    `compile` checks that each name is a node.
+
+    Attributes:
+        update: Values to write.
+        goto: Node name, `Endpoint.end`, a `Send` or a sequence of them.
+    """
+
     update: object = None
     goto: Target[NameT] | Sequence[Target[NameT]] = ()
 

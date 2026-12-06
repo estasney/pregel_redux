@@ -19,12 +19,24 @@ from pregel_redux.channels import Stored, substitute_type_arguments
 
 
 class Scope(Enum):
+    """Lifetime of a dependency value.
+
+    `node`: one value for each node call. `run`: one value for each run.
+    """
+
     node = "node"
     run = "run"
 
 
 @dataclass(frozen=True)
 class Depends:
+    """Get a parameter value from a provider.
+
+    Use in `Annotated`. A provider is a function, an async function or a generator.
+    A generator provider runs its cleanup after the scope ends.
+    A provider can request other providers.
+    """
+
     dependency: Callable[..., object]
     scope: Scope = field(default=Scope.node, kw_only=True)
 

@@ -32,6 +32,21 @@ MISSING = Missing()
 
 @dataclass(init=False)
 class Reducer[ValueT, UpdateT]:
+    """Merge writes to one channel.
+
+    Put it in `Annotated` on a state key. Without a reducer the last write wins.
+    Two writes in one step to a key without a reducer is an error.
+
+    Args:
+        function: Takes the current value and one update. Returns the new value.
+        initial: Value before the first write.
+        initial_factory: Function that makes the value before the first write.
+        update_type: Type of one update when it is not the value type.
+
+    Raises:
+        TypeError: Both or neither of `initial` and `initial_factory` are given.
+    """
+
     function: Callable[..., object]
     initial: object
     initial_factory: Callable[[], object] | None
@@ -89,11 +104,15 @@ class Stored[ValueT]:
 
 @dataclass(frozen=True)
 class Overwrite[ValueT]:
+    """Replace the value of a channel. The reducer does not run."""
+
     value: ValueT
 
 
 @dataclass(frozen=True)
 class Channel:
+    """One key of the state with its type and reducer."""
+
     name: str
     value_type: object
     reducer: Reducer[object, object] | None

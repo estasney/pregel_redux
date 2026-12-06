@@ -53,6 +53,14 @@ def read_tuple(session: Session, row: CheckpointRow) -> CheckpointTuple:
 
 @dataclass(frozen=True)
 class SqliteCheckpointer:
+    """Keep checkpoints in a SQLite file. Needs the `sqlite` extra.
+
+    Call `setup` once to make the tables.
+
+    Raises:
+        ValueError: The engine uses one shared connection or an in-memory database.
+    """
+
     engine: Engine
 
     def __post_init__(self) -> None:
@@ -67,6 +75,7 @@ class SqliteCheckpointer:
                 pass
 
     def setup(self) -> None:
+        """Make the tables."""
         Base.metadata.create_all(self.engine)
 
     def put(self, thread_id: str, checkpoint: Checkpoint) -> None:

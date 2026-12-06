@@ -40,6 +40,11 @@ from pregel_redux.task_refs import refer_task
 
 @dataclass(frozen=True)
 class PersistentGraph[StateT, InputT, OutputT]:
+    """Graph that saves a checkpoint after each step.
+
+    Each run belongs to a thread. A run can stop and continue later.
+    """
+
     graph: CompiledGraph[StateT, InputT, OutputT]
     checkpointer: Checkpointer
     breakpoints: Breakpoints
@@ -122,6 +127,23 @@ class PersistentGraph[StateT, InputT, OutputT]:
         step_limit: int | None = None,
         signal: ShutdownSignal | None = None,
     ) -> Finished[OutputT] | Waiting | Stopped:
+        """Run the graph on a thread.
+
+        Args:
+            input: Initial values, a `Command`, a `Message` or `None`.
+                `None` continues from the last checkpoint.
+            thread_id: Thread to run on.
+            fork_from: Checkpoint to start from. The run makes a new branch.
+            step_limit: Max number of steps.
+            signal: Signal that stops the run.
+
+        Returns:
+            `Finished` with the output, `Waiting` for a message, or `Stopped`.
+
+        Raises:
+            LookupError: Input is `None` and the thread has no checkpoint.
+            RunAborted: The signal aborted the run.
+        """
         stream = Stream(lambda part: None)
         target = parse_run_target(thread_id, fork_from)
         return await self.run(input, target, step_limit, stream, signal)
@@ -135,6 +157,7 @@ class PersistentGraph[StateT, InputT, OutputT]:
         step_limit: int | None = None,
         signal: ShutdownSignal | None = None,
     ) -> Finished[OutputT] | Waiting | Stopped:
+        """Run the graph on a thread. Sync form of `ainvoke`."""
         self.graph.reject_async_nodes("ainvoke")
         stream = Stream(lambda part: None)
         target = parse_run_target(thread_id, fork_from)
@@ -149,6 +172,7 @@ class PersistentGraph[StateT, InputT, OutputT]:
         step_limit: int | None = None,
         signal: ShutdownSignal | None = None,
     ) -> AsyncGenerator[StreamPart | ChildPart]:
+        """Run the graph on a thread and yield a part for each event."""
         target = parse_run_target(thread_id, fork_from)
         return stream_run(
             lambda emit: self.run(
@@ -169,6 +193,7 @@ class PersistentGraph[StateT, InputT, OutputT]:
         step_limit: int | None = None,
         signal: ShutdownSignal | None = None,
     ) -> Generator[StreamPart | ChildPart]:
+        """Run the graph on a thread and yield a part for each event. Sync form of `astream`."""
         self.graph.reject_async_nodes("astream")
         target = parse_run_target(thread_id, fork_from)
         return iterate_in_new_loop(
@@ -199,6 +224,17 @@ class PersistentGraph[StateT, InputT, OutputT]:
         checkpoint_id: UUID | None = None,
         subgraphs: bool = False,
     ) -> StateSnapshot:
+        """Read the state of a thread.
+
+        Args:
+            thread_id: Thread to read.
+            checkpoint_ns: Namespace of a child graph. Empty for the root graph.
+            checkpoint_id: Checkpoint to read. `None` reads the last one.
+            subgraphs: Include the state of child graphs.
+
+        Raises:
+            LookupError: The checkpoint does not exist.
+        """
         address = parse_state_address(thread_id, checkpoint_ns, checkpoint_id)
         return await self.read_state(address, subgraphs=subgraphs)
 
@@ -210,6 +246,7 @@ class PersistentGraph[StateT, InputT, OutputT]:
         checkpoint_id: UUID | None = None,
         subgraphs: bool = False,
     ) -> StateSnapshot:
+        """Read the state of a thread. Sync form of `aget_state`."""
         address = parse_state_address(thread_id, checkpoint_ns, checkpoint_id)
         return run_in_new_loop(lambda: self.read_state(address, subgraphs=subgraphs))
 
@@ -226,12 +263,22 @@ class PersistentGraph[StateT, InputT, OutputT]:
     def aget_state_history(
         self, thread_id: str, *, checkpoint_ns: Namespace = (), before: UUID | None = None, limit: int | None = None
     ) -> AsyncIterator[StateSnapshot]:
+        """Yield the checkpoints of a thread. Newest first.
+
+        Args:
+            before: Yield only checkpoints older than this one.
+            limit: Max number of checkpoints.
+
+        Raises:
+            ValueError: The limit is negative.
+        """
         address = parse_state_address(thread_id, checkpoint_ns, None)
         return self.read_state_history(address, before, limit)
 
     def get_state_history(
         self, thread_id: str, *, checkpoint_ns: Namespace = (), before: UUID | None = None, limit: int | None = None
     ) -> Iterator[StateSnapshot]:
+        """Yield the checkpoints of a thread. Sync form of `aget_state_history`."""
         address = parse_state_address(thread_id, checkpoint_ns, None)
         return iterate_in_new_loop(lambda: self.read_state_history(address, before, limit))
 
@@ -280,6 +327,20 @@ class PersistentGraph[StateT, InputT, OutputT]:
         checkpoint_ns: Namespace = (),
         checkpoint_id: UUID | None = None,
     ) -> UUID:
+        """Write values to a thread as if a node wrote them.
+
+        Args:
+            values: Values to write.
+            as_node: Node that writes. `None` picks the node that ran last.
+                Give it when that node is not clear.
+            checkpoint_id: Checkpoint to update. The update makes a new checkpoint.
+
+        Returns:
+            ID of the new checkpoint.
+
+        Raises:
+            ValueError: `as_node` is not a node or the last node is not clear.
+        """
         address = parse_state_address(thread_id, checkpoint_ns, checkpoint_id)
         return await self.write_update(address, values, as_node)
 
@@ -292,5 +353,6 @@ class PersistentGraph[StateT, InputT, OutputT]:
         checkpoint_ns: Namespace = (),
         checkpoint_id: UUID | None = None,
     ) -> UUID:
+        """Write values to a thread. Sync form of `aupdate_state`."""
         address = parse_state_address(thread_id, checkpoint_ns, checkpoint_id)
         return run_in_new_loop(lambda: self.write_update(address, values, as_node))

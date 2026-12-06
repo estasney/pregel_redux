@@ -5,6 +5,8 @@ from uuid import UUID
 
 @dataclass(frozen=True)
 class Segment:
+    """One level of a namespace. A node and its task ID."""
+
     node: str
     task_id: str
 
@@ -18,6 +20,8 @@ def encode_namespace(ns: Namespace) -> str:
 
 @dataclass(frozen=True)
 class RunTarget:
+    """Thread and start checkpoint of a run. A node can request it as a parameter."""
+
     thread_id: str
     fork_from: UUID | None
 

@@ -11,37 +11,51 @@ from pregel_redux.snapshots import StateSnapshot
 
 @dataclass(frozen=True)
 class ValuesPart:
+    """Full state after a step."""
+
     values: Mapping[str, object]
 
 
 @dataclass(frozen=True)
 class UpdatesPart:
+    """Values one node wrote."""
+
     node: str
     update: Mapping[str, object]
 
 
 @dataclass(frozen=True)
 class WaitingPart:
+    """Run waits for a message."""
+
     accepts: Mapping[Entrance, TypeForm[object]]
 
 
 @dataclass(frozen=True)
 class StoppedPart:
+    """Run stopped."""
+
     reason: StopReason
 
 
 @dataclass(frozen=True)
 class CustomPart:
+    """Data a node sent with `StreamWriter`."""
+
     data: object
 
 
 @dataclass(frozen=True)
 class CheckpointPart:
+    """Snapshot after a checkpoint."""
+
     state: StateSnapshot
 
 
 @dataclass(frozen=True)
 class TaskStartPart:
+    """Task started."""
+
     id: str
     name: str
     input: object
@@ -49,6 +63,8 @@ class TaskStartPart:
 
 @dataclass(frozen=True)
 class TaskResultPart:
+    """Task finished."""
+
     id: str
     name: str
     update: Mapping[str, object]
@@ -61,6 +77,8 @@ type StreamPart = (
 
 @dataclass(frozen=True)
 class ChildPart:
+    """Part from a child graph, with its namespace."""
+
     ns: tuple[Segment, *tuple[Segment, ...]]
     part: StreamPart
 
@@ -81,6 +99,8 @@ class Stream:
 
 @dataclass(frozen=True)
 class StreamWriter:
+    """Send custom data to the stream. A node can request it as a parameter."""
+
     stream: Stream
     ns: Namespace
 

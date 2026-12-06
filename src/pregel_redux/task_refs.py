@@ -7,16 +7,22 @@ from pregel_redux.pregel import PullTask, PushTask, StartTask, Task
 
 @dataclass(frozen=True)
 class StartRef:
+    """Task that writes the input."""
+
     name: Literal["__start__"] = "__start__"
 
 
 @dataclass(frozen=True)
 class PullRef:
+    """Task that an edge started."""
+
     name: str
 
 
 @dataclass(frozen=True)
 class PushRef:
+    """Task that a `Send` started."""
+
     name: str
     index: int
 
