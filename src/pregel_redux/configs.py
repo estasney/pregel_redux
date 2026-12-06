@@ -5,7 +5,12 @@ from uuid import UUID
 
 @dataclass(frozen=True)
 class Segment:
-    """One level of a namespace. A node and its task ID."""
+    """One level in the path to a child graph.
+
+    Attributes:
+        node: Name of the node that holds the child graph.
+        task_id: ID of the call of that node.
+    """
 
     node: str
     task_id: str
@@ -20,7 +25,14 @@ def encode_namespace(ns: Namespace) -> str:
 
 @dataclass(frozen=True)
 class RunTarget:
-    """Thread and start checkpoint of a run. A node can request it as a parameter."""
+    """The thread and the start checkpoint of the current run.
+
+    A node of a `PersistentGraph` gets it when it has a parameter of this type.
+
+    Attributes:
+        thread_id: ID of the thread.
+        fork_from: ID of the checkpoint the run started from. Empty if the run started from the newest one.
+    """
 
     thread_id: str
     fork_from: UUID | None

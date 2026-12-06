@@ -53,12 +53,16 @@ def read_tuple(session: Session, row: CheckpointRow) -> CheckpointTuple:
 
 @dataclass(frozen=True)
 class SqliteCheckpointer:
-    """Keep checkpoints in a SQLite file. Needs the `sqlite` extra.
+    """Keep checkpoints in a SQLite file.
 
-    Call `setup` once to make the tables.
+    Install the `sqlite` extra to use it. Call `setup` one time to make the tables.
+
+    Attributes:
+        engine: SQLAlchemy engine for a SQLite file.
 
     Raises:
-        ValueError: The engine uses one shared connection or an in-memory database.
+        ValueError: The engine uses an in-memory database or one shared connection.
+            The graph writes from many threads, so each thread needs its own connection.
     """
 
     engine: Engine
@@ -75,7 +79,7 @@ class SqliteCheckpointer:
                 pass
 
     def setup(self) -> None:
-        """Make the tables."""
+        """Make the tables if they do not exist."""
         Base.metadata.create_all(self.engine)
 
     def put(self, thread_id: str, checkpoint: Checkpoint) -> None:

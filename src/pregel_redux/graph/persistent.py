@@ -40,9 +40,14 @@ from pregel_redux.task_refs import refer_task
 
 @dataclass(frozen=True)
 class PersistentGraph[StateT, InputT, OutputT]:
-    """Graph that saves a checkpoint after each step.
+    """A graph that saves its state after each step.
 
-    Each run belongs to a thread. A run can stop and continue later.
+    `StateGraph.compile` makes it when you give a checkpointer.
+    The saved state is a checkpoint. Each run belongs to a thread.
+    A thread is an ID that you pick, for example one ID for each user session.
+
+    A run can stop before the end. It stops at a breakpoint, at a shutdown or when a node waits for a message.
+    Call the graph again with the same thread ID to continue.
     """
 
     graph: CompiledGraph[StateT, InputT, OutputT]
@@ -129,19 +134,27 @@ class PersistentGraph[StateT, InputT, OutputT]:
     ) -> Finished[OutputT] | Waiting | Stopped:
         """Run the graph on a thread.
 
+        The input decides how the run starts.
+
+        - A state value starts a new run. If the thread has a checkpoint the run starts from it.
+        - `None` continues a run that stopped.
+        - A `Message` gives a value to a node that waits.
+        - A `Command` changes keys or picks nodes and then continues.
+
         Args:
-            input: Initial values, a `Command`, a `Message` or `None`.
-                `None` continues from the last checkpoint.
-            thread_id: Thread to run on.
-            fork_from: Checkpoint to start from. The run makes a new branch.
-            step_limit: Max number of steps.
-            signal: Signal that stops the run.
+            input: A state value or `None`. It can also be a `Command` or a `Message`.
+            thread_id: ID of the thread.
+            fork_from: ID of an old checkpoint. The run starts from it and makes a new branch of the thread.
+            step_limit: Max number of steps for this call.
+            signal: Signal to stop the run. See `graceful_shutdown`.
 
         Returns:
-            `Finished` with the output, `Waiting` for a message, or `Stopped`.
+            `Finished` holds the output. `Waiting` tells which nodes wait for a message.
+            `Stopped` tells why the run stopped.
 
         Raises:
-            LookupError: Input is `None` and the thread has no checkpoint.
+            LookupError: The input is `None` or a `Command` and the thread has no checkpoint.
+            ValueError: The `Message` does not match a node that waits.
             RunAborted: The signal aborted the run.
         """
         stream = Stream(lambda part: None)
@@ -157,7 +170,10 @@ class PersistentGraph[StateT, InputT, OutputT]:
         step_limit: int | None = None,
         signal: ShutdownSignal | None = None,
     ) -> Finished[OutputT] | Waiting | Stopped:
-        """Run the graph on a thread. Sync form of `ainvoke`."""
+        """Run the graph on a thread.
+
+        This is the sync form of `ainvoke`. It takes the same arguments.
+        """
         self.graph.reject_async_nodes("ainvoke")
         stream = Stream(lambda part: None)
         target = parse_run_target(thread_id, fork_from)
@@ -172,7 +188,10 @@ class PersistentGraph[StateT, InputT, OutputT]:
         step_limit: int | None = None,
         signal: ShutdownSignal | None = None,
     ) -> AsyncGenerator[StreamPart | ChildPart]:
-        """Run the graph on a thread and yield a part for each event."""
+        """Run the graph on a thread and yield one part for each event.
+
+        It takes the same arguments as `ainvoke`. See `StreamPart` for all part types.
+        """
         target = parse_run_target(thread_id, fork_from)
         return stream_run(
             lambda emit: self.run(
@@ -193,7 +212,10 @@ class PersistentGraph[StateT, InputT, OutputT]:
         step_limit: int | None = None,
         signal: ShutdownSignal | None = None,
     ) -> Generator[StreamPart | ChildPart]:
-        """Run the graph on a thread and yield a part for each event. Sync form of `astream`."""
+        """Run the graph on a thread and yield one part for each event.
+
+        This is the sync form of `astream`.
+        """
         self.graph.reject_async_nodes("astream")
         target = parse_run_target(thread_id, fork_from)
         return iterate_in_new_loop(
@@ -224,16 +246,18 @@ class PersistentGraph[StateT, InputT, OutputT]:
         checkpoint_id: UUID | None = None,
         subgraphs: bool = False,
     ) -> StateSnapshot:
-        """Read the state of a thread.
+        """Read the state of a thread at one checkpoint.
+
+        The snapshot holds the values, the next nodes and the nodes that wait for a message.
 
         Args:
-            thread_id: Thread to read.
-            checkpoint_ns: Namespace of a child graph. Empty for the root graph.
-            checkpoint_id: Checkpoint to read. `None` reads the last one.
-            subgraphs: Include the state of child graphs.
+            thread_id: ID of the thread.
+            checkpoint_ns: Path to a child graph. Leave it empty for the top graph.
+            checkpoint_id: ID of the checkpoint. If you give none you get the newest one.
+            subgraphs: If true the snapshot also holds the state of each child graph that runs.
 
         Raises:
-            LookupError: The checkpoint does not exist.
+            LookupError: The thread has no such checkpoint.
         """
         address = parse_state_address(thread_id, checkpoint_ns, checkpoint_id)
         return await self.read_state(address, subgraphs=subgraphs)
@@ -246,7 +270,10 @@ class PersistentGraph[StateT, InputT, OutputT]:
         checkpoint_id: UUID | None = None,
         subgraphs: bool = False,
     ) -> StateSnapshot:
-        """Read the state of a thread. Sync form of `aget_state`."""
+        """Read the state of a thread at one checkpoint.
+
+        This is the sync form of `aget_state`.
+        """
         address = parse_state_address(thread_id, checkpoint_ns, checkpoint_id)
         return run_in_new_loop(lambda: self.read_state(address, subgraphs=subgraphs))
 
@@ -263,14 +290,16 @@ class PersistentGraph[StateT, InputT, OutputT]:
     def aget_state_history(
         self, thread_id: str, *, checkpoint_ns: Namespace = (), before: UUID | None = None, limit: int | None = None
     ) -> AsyncIterator[StateSnapshot]:
-        """Yield the checkpoints of a thread. Newest first.
+        """Yield all checkpoints of a thread. The newest comes first.
 
         Args:
-            before: Yield only checkpoints older than this one.
+            thread_id: ID of the thread.
+            checkpoint_ns: Path to a child graph. Leave it empty for the top graph.
+            before: ID of a checkpoint. You get only older checkpoints.
             limit: Max number of checkpoints.
 
         Raises:
-            ValueError: The limit is negative.
+            ValueError: The limit is less than zero.
         """
         address = parse_state_address(thread_id, checkpoint_ns, None)
         return self.read_state_history(address, before, limit)
@@ -278,7 +307,10 @@ class PersistentGraph[StateT, InputT, OutputT]:
     def get_state_history(
         self, thread_id: str, *, checkpoint_ns: Namespace = (), before: UUID | None = None, limit: int | None = None
     ) -> Iterator[StateSnapshot]:
-        """Yield the checkpoints of a thread. Sync form of `aget_state_history`."""
+        """Yield all checkpoints of a thread. The newest comes first.
+
+        This is the sync form of `aget_state_history`.
+        """
         address = parse_state_address(thread_id, checkpoint_ns, None)
         return iterate_in_new_loop(lambda: self.read_state_history(address, before, limit))
 
@@ -327,19 +359,24 @@ class PersistentGraph[StateT, InputT, OutputT]:
         checkpoint_ns: Namespace = (),
         checkpoint_id: UUID | None = None,
     ) -> UUID:
-        """Write values to a thread as if a node wrote them.
+        """Change the state of a thread as if a node wrote the values.
+
+        The change makes a new checkpoint. Reducers run on the values as for a normal write.
+        The next run continues from the new checkpoint.
+        The edges of the named node decide which nodes run next.
 
         Args:
-            values: Values to write.
-            as_node: Node that writes. `None` picks the node that ran last.
-                Give it when that node is not clear.
-            checkpoint_id: Checkpoint to update. The update makes a new checkpoint.
+            thread_id: ID of the thread.
+            values: Keys and values to write.
+            as_node: Name of the node that writes. If you give none the graph uses the node that ran last.
+            checkpoint_ns: Path to a child graph. Leave it empty for the top graph.
+            checkpoint_id: ID of the checkpoint to change. If you give none the graph uses the newest one.
 
         Returns:
             ID of the new checkpoint.
 
         Raises:
-            ValueError: `as_node` is not a node or the last node is not clear.
+            ValueError: `as_node` is not a node. Or `as_node` is empty and the last node is not clear.
         """
         address = parse_state_address(thread_id, checkpoint_ns, checkpoint_id)
         return await self.write_update(address, values, as_node)
@@ -353,6 +390,9 @@ class PersistentGraph[StateT, InputT, OutputT]:
         checkpoint_ns: Namespace = (),
         checkpoint_id: UUID | None = None,
     ) -> UUID:
-        """Write values to a thread. Sync form of `aupdate_state`."""
+        """Change the state of a thread as if a node wrote the values.
+
+        This is the sync form of `aupdate_state`.
+        """
         address = parse_state_address(thread_id, checkpoint_ns, checkpoint_id)
         return run_in_new_loop(lambda: self.write_update(address, values, as_node))

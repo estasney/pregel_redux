@@ -11,14 +11,14 @@ from pregel_redux.snapshots import StateSnapshot
 
 @dataclass(frozen=True)
 class ValuesPart:
-    """Full state after a step."""
+    """The full state at the end of a step."""
 
     values: Mapping[str, object]
 
 
 @dataclass(frozen=True)
 class UpdatesPart:
-    """Values one node wrote."""
+    """The keys and values one node wrote."""
 
     node: str
     update: Mapping[str, object]
@@ -26,35 +26,35 @@ class UpdatesPart:
 
 @dataclass(frozen=True)
 class WaitingPart:
-    """Run waits for a message."""
+    """The run stopped because a node waits for a message."""
 
     accepts: Mapping[Entrance, TypeForm[object]]
 
 
 @dataclass(frozen=True)
 class StoppedPart:
-    """Run stopped."""
+    """The run stopped before the end."""
 
     reason: StopReason
 
 
 @dataclass(frozen=True)
 class CustomPart:
-    """Data a node sent with `StreamWriter`."""
+    """Data that a node sent with its `StreamWriter`."""
 
     data: object
 
 
 @dataclass(frozen=True)
 class CheckpointPart:
-    """Snapshot after a checkpoint."""
+    """The graph saved a checkpoint."""
 
     state: StateSnapshot
 
 
 @dataclass(frozen=True)
 class TaskStartPart:
-    """Task started."""
+    """A task started. A task is one call of a node in one step."""
 
     id: str
     name: str
@@ -63,7 +63,7 @@ class TaskStartPart:
 
 @dataclass(frozen=True)
 class TaskResultPart:
-    """Task finished."""
+    """A task finished. The part holds what the task wrote."""
 
     id: str
     name: str
@@ -77,7 +77,12 @@ type StreamPart = (
 
 @dataclass(frozen=True)
 class ChildPart:
-    """Part from a child graph, with its namespace."""
+    """A part from a child graph.
+
+    Attributes:
+        ns: Path to the child graph.
+        part: The part from the child graph.
+    """
 
     ns: tuple[Segment, *tuple[Segment, ...]]
     part: StreamPart
@@ -99,7 +104,11 @@ class Stream:
 
 @dataclass(frozen=True)
 class StreamWriter:
-    """Send custom data to the stream. A node can request it as a parameter."""
+    """Send your own data to the stream.
+
+    A node gets it when it has a parameter of this type.
+    Call it with any value. The stream yields the value as a `CustomPart`.
+    """
 
     stream: Stream
     ns: Namespace

@@ -8,7 +8,14 @@ from pregel_redux.configs import Namespace
 
 @dataclass(frozen=True)
 class Entrance:
-    """Node that waits for a message, and its namespace."""
+    """The address of a node that waits for a message.
+
+    `Waiting.accepts` and `StateSnapshot.accepts` use it as keys.
+
+    Attributes:
+        checkpoint_ns: Path to the child graph of the node. Empty for the top graph.
+        node: Name of the node.
+    """
 
     checkpoint_ns: Namespace
     node: str
@@ -16,11 +23,14 @@ class Entrance:
 
 @dataclass(frozen=True)
 class Message:
-    """Value for a node that waits. Pass it as the input of a run.
+    """A value for a node that waits.
 
-    Args:
-        value: Value for the `Received` parameter.
-        to: Node to send to. `None` works when one node waits only.
+    A node waits when it has a parameter of type `Received[T]`.
+    The run then stops with `Waiting`. Give a `Message` as the input of the next call to continue.
+
+    Attributes:
+        value: Value for the `Received` parameter. The graph parses it as type `T`.
+        to: The node that gets the value. You can leave it empty if only one node waits.
     """
 
     value: object

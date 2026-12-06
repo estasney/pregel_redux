@@ -182,7 +182,11 @@ class CompiledNode:
 
 @dataclass(frozen=True)
 class CompiledGraph[StateT, InputT, OutputT]:
-    """Graph that runs without storage. `StateGraph.compile` makes it."""
+    """A graph that runs from start to end in one call.
+
+    `StateGraph.compile` makes it when you give no checkpointer.
+    It saves nothing. A node cannot wait for a message.
+    """
 
     output_schema: Callable[..., OutputT]
     channels: Mapping[str, Channel]
@@ -191,14 +195,18 @@ class CompiledGraph[StateT, InputT, OutputT]:
     entry_nodes: frozenset[str]
 
     async def ainvoke(self, input: InputT, *, step_limit: int | None = None) -> OutputT:
-        """Run the graph to the end and return the output.
+        """Run the graph from start to end and return the output.
+
+        The run stops when no node is ready.
 
         Args:
-            input: Initial values.
-            step_limit: Max number of steps. Default comes from `PREGEL_REDUX_STEP_LIMIT` or is 25.
+            input: Start values for the state.
+            step_limit: Max number of steps. If you give no value the graph reads
+                `PREGEL_REDUX_STEP_LIMIT` from the environment. The default is 25.
 
         Raises:
-            RuntimeError: The run did not finish within the step limit.
+            RuntimeError: The run needs more steps than the step limit.
+            ValueError: A value does not match the type of its state key.
         """
         return await self.run_without_thread(input, step_limit, Stream(lambda part: None))
 
@@ -240,7 +248,12 @@ class CompiledGraph[StateT, InputT, OutputT]:
         *,
         step_limit: int | None = None,
     ) -> AsyncGenerator[StreamPart | ChildPart]:
-        """Run the graph and yield a part for each event."""
+        """Run the graph and yield one part for each event.
+
+        The parts tell you when tasks start and finish and what each node wrote.
+        A node can send its own parts with a `StreamWriter` parameter.
+        See `StreamPart` for all part types.
+        """
         return stream_run(lambda emit: self.run_without_thread(input, step_limit, Stream(emit)))
 
     def stream(
@@ -249,10 +262,12 @@ class CompiledGraph[StateT, InputT, OutputT]:
         *,
         step_limit: int | None = None,
     ) -> Generator[StreamPart | ChildPart]:
-        """Run the graph and yield a part for each event. Sync form of `astream`.
+        """Run the graph and yield one part for each event.
+
+        This is the sync form of `astream`.
 
         Raises:
-            TypeError: A node is an async function. Use `astream`.
+            TypeError: A node is an async function. Use `astream` for that graph.
         """
         self.reject_async_nodes("astream")
         return iterate_in_new_loop(lambda: self.astream(input, step_limit=step_limit))
@@ -276,10 +291,12 @@ class CompiledGraph[StateT, InputT, OutputT]:
             raise TypeError(f"nodes {async_nodes!r} have only an async function, so call {async_method}")
 
     def invoke(self, input: InputT, *, step_limit: int | None = None) -> OutputT:
-        """Run the graph to the end and return the output. Sync form of `ainvoke`.
+        """Run the graph from start to end and return the output.
+
+        This is the sync form of `ainvoke`. It runs its own event loop.
 
         Raises:
-            TypeError: A node is an async function. Use `ainvoke`.
+            TypeError: A node is an async function. Use `ainvoke` for that graph.
         """
         self.reject_async_nodes("ainvoke")
         return run_in_new_loop(lambda: self.ainvoke(input, step_limit=step_limit))

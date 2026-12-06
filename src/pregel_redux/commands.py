@@ -8,7 +8,11 @@ from pregel_redux.channels import extract_writes
 
 
 class Endpoint(Enum):
-    """Start and end of a graph. Use in `add_edge` and `goto`."""
+    """Start and end of a graph.
+
+    Use `Endpoint.start` as the source of an edge to mark the first nodes.
+    Use `Endpoint.end` as a target to stop a branch.
+    """
 
     start = "start"
     end = "end"
@@ -16,9 +20,15 @@ class Endpoint(Enum):
 
 @dataclass(frozen=True)
 class Send:
-    """Run a node with its own input.
+    """Run one node with a value that you give.
 
-    Put a `Send` in `Command.goto`. Each `Send` makes one task.
+    Put `Send` objects in `Command.goto`. Each `Send` runs the node one time in the next step.
+    The node gets `arg` as its first parameter and not the state.
+    Use it to run one node for each item of a list.
+
+    Attributes:
+        node: Name of the node.
+        arg: Value for the first parameter of the node. Its type is the `input_schema` of the node.
     """
 
     node: str
@@ -30,14 +40,23 @@ type Target[NameT: str] = NameT | Literal[Endpoint.end] | Send
 
 @dataclass(frozen=True, kw_only=True)
 class Command[NameT: str]:
-    """Write and route in one node result.
+    """Change the state and pick the next nodes in one return value.
 
-    The type parameter names the routes. `Command[Literal["a", "b"]]` can go to `a` or `b` only.
-    `compile` checks that each name is a node.
+    A node returns a `Command` in place of a state update.
+
+    Write the names of the next nodes in the return type, for example `Command[Literal["a", "b"]]`.
+    A type checker then rejects other names in `goto`.
+    `compile` also checks that each name is a node of the graph.
+    With `Command[str]` there is no check.
+
+    You can also give a `Command` as the input of `PersistentGraph.invoke`.
+    It then changes a saved thread before the run continues.
 
     Attributes:
-        update: Values to write.
-        goto: Node name, `Endpoint.end`, a `Send` or a sequence of them.
+        update: Keys and values to write. The same as the normal return value of a node.
+        goto: Where to go next. Give a node name, `Endpoint.end` or a `Send`.
+            A list of them is also valid.
+            These nodes run in addition to the nodes that the edges pick.
     """
 
     update: object = None

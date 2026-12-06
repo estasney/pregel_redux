@@ -32,19 +32,26 @@ MISSING = Missing()
 
 @dataclass(init=False)
 class Reducer[ValueT, UpdateT]:
-    """Merge writes to one channel.
+    """Combine many writes to one state key.
 
-    Put it in `Annotated` on a state key. Without a reducer the last write wins.
-    Two writes in one step to a key without a reducer is an error.
+    Put it in `Annotated` on the key, for example
+    `Annotated[list[str], Reducer(add, initial_factory=list)]`.
+
+    A key with no reducer keeps the last value written.
+    Two nodes that write it in the same step cause an error.
+    A key with a reducer accepts many writes in one step.
+    The reducer adds each write to the current value.
 
     Args:
-        function: Takes the current value and one update. Returns the new value.
-        initial: Value before the first write.
+        function: Takes the current value and one write. Returns the new value.
+        initial: Value of the key before the first write.
         initial_factory: Function that makes the value before the first write.
-        update_type: Type of one update when it is not the value type.
+            Use it for a mutable value such as a list.
+        update_type: Type of one write if it is not the type of the key.
+            For example the key holds `list[str]` and each write is one `str`.
 
     Raises:
-        TypeError: Both or neither of `initial` and `initial_factory` are given.
+        TypeError: You gave both `initial` and `initial_factory`, or neither of them.
     """
 
     function: Callable[..., object]
@@ -104,14 +111,22 @@ class Stored[ValueT]:
 
 @dataclass(frozen=True)
 class Overwrite[ValueT]:
-    """Replace the value of a channel. The reducer does not run."""
+    """Set the value of a key and skip its reducer.
+
+    Return it from a node as the value of a key, for example `{"items": Overwrite([])}`.
+    The input of a run cannot hold an `Overwrite`.
+    """
 
     value: ValueT
 
 
 @dataclass(frozen=True)
 class Channel:
-    """One key of the state with its type and reducer."""
+    """One state key with its type and reducer.
+
+    The graph makes one for each key of the state type. You do not make it yourself.
+    It parses each value against the type of the key.
+    """
 
     name: str
     value_type: object
