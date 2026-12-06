@@ -44,6 +44,11 @@ dev = [
     "ruff>=0.17.4",
     "sqlalchemy>=2.1.8",
 ]
+docs = [
+    "mkdocs-materialx>=10.2.3",
+    "mkdocstrings[python]>=1.0.8",
+    "properdocs>=1.6.7",
+]
 
 [tool.pytest]
 minversion = "9.1"
@@ -54,7 +59,7 @@ filterwarnings = ["error"]
 
 [tool.basedpyright]
 pythonVersion = "3.12"
-include = ["src", "tests"]
+include = ["src", "tests", "docs/examples"]
 typeCheckingMode = "recommended"
 enableTypeIgnoreComments = false
 reportAny = "hint"
