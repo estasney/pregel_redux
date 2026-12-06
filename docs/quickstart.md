@@ -18,7 +18,7 @@ flowchart LR
 | Part | Job |
 |---|---|
 | `Update` | What a node returns. All keys optional. |
-| `State` | What a node reads. |
+| `State` | What a node reads. Each key is a channel. |
 | `Output` | What `invoke` returns. |
 | `Reducer` | Merges writes to `log`. |
 | `Command` | Writes and routes in one return. |

@@ -32,7 +32,7 @@ MISSING = Missing()
 
 @dataclass(init=False)
 class Reducer[ValueT, UpdateT]:
-    """Merge writes to one state key.
+    """Merge writes to one channel.
 
     Put it in `Annotated` on a state key. Without a reducer the last write wins.
     Two writes in one step to a key without a reducer is an error.
@@ -104,7 +104,7 @@ class Stored[ValueT]:
 
 @dataclass(frozen=True)
 class Overwrite[ValueT]:
-    """Replace the value of a state key. The reducer does not run."""
+    """Replace the value of a channel. The reducer does not run."""
 
     value: ValueT
 
